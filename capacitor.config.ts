@@ -6,4 +6,4 @@ const config: CapacitorConfig = {
   webDir: 'public'
 };
 
-export default config;
+export default config; 
