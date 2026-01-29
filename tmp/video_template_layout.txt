@@ -1,0 +1,415 @@
+新的布局结构：
+
+            {/* 视频模板生成区域 */}
+            {activeType === 'video-template' && (
+              <div className="rounded-xl bg-gradient-to-r from-purple-50 to-blue-50 dark:from-purple-900/20 dark:to-blue-900/20">
+                {/* 顶部标题栏 */}
+                <div className="p-6 border-b border-gray-200 dark:border-gray-700">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">视频模板</h2>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        使用 MiniMax AI 视频模板快速生成视频，支持自定义文本和媒体内容
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setIsTemplateSidebarCollapsed(!isTemplateSidebarCollapsed)}
+                        className="text-sm text-purple-600 hover:text-purple-700 dark:text-purple-400 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+                      >
+                        <svg className={`h-4 w-4 transition-transform ${isTemplateSidebarCollapsed ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                        </svg>
+                        {isTemplateSidebarCollapsed ? '展开模板' : '收起模板'}
+                      </button>
+                      <button
+                        onClick={() => setShowDocs(!showDocs)}
+                        className="text-sm text-purple-600 hover:text-purple-700 dark:text-purple-400 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+                      >
+                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        {showDocs ? '收起文档' : '使用文档'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 主内容区域 - 左右侧边栏 + 右侧预览 */}
+                <div className="flex min-h-[600px]">
+                  {/* 左侧可折叠侧边栏 - 模板选择器 */}
+                  <div
+                    className={`transition-all duration-300 ease-in-out border-r border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 ${
+                      isTemplateSidebarCollapsed ? 'w-0 overflow-hidden' : 'w-80'
+                    }`}
+                  >
+                    {!isTemplateSidebarCollapsed && (
+                      <div className="p-4 space-y-3">
+                        <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                          <svg className="h-5 w-5 text-purple-600" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-7.007 11.55A5.981 5.981 0 006.75 15.75v-1.5" />
+                          </svg>
+                          选择模板
+                        </h3>
+
+                        {/* 模板列表 */}
+                        <div className="space-y-2 overflow-y-auto max-h-[calc(100vh-300px)] pr-1">
+                          {videoTemplates.map((template) => (
+                            <button
+                              key={template.id}
+                              onClick={() => {
+                                setVideoTemplateId(template.id);
+                                setVideoTemplateTextInputs(template.needText && template.defaultPrompt ? [{ value: template.defaultPrompt }] : []);
+                                if (template.needText && !template.defaultPrompt) {
+                                  setVideoTemplateTextInputs([{ value: '' }]);
+                                } else if (!template.needText) {
+                                  setVideoTemplateTextInputs([]);
+                                }
+                              }}
+                              className={`w-full p-3 rounded-lg border-2 text-left transition-all hover:shadow-md ${
+                                videoTemplateId === template.id
+                                  ? 'border-purple-600 bg-purple-50 dark:bg-purple-900/20'
+                                  : 'border-gray-200 dark:border-gray-700 hover:border-purple-400 dark:hover:border-purple-600'
+                              }`}
+                            >
+                              <div className="font-medium text-sm text-gray-900 dark:text-white mb-1">
+                                {template.name}
+                              </div>
+                              <div className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2 mb-2">
+                                {template.description}
+                              </div>
+                              <div className="flex gap-1 flex-wrap">
+                                {template.needMedia && (
+                                  <span className="px-1.5 py-0.5 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-xs rounded">
+                                    图片
+                                  </span>
+                                )}
+                                {template.needText && (
+                                  <span className="px-1.5 py-0.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 text-xs rounded">
+                                    文本
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 右侧预览和操作区域 */}
+                  <div className="flex-1 p-6 space-y-6">
+                    {/* 使用文档 */}
+                    {showDocs && (
+                      <div className="rounded-lg bg-white dark:bg-gray-800 p-4 text-sm border border-gray-200 dark:border-gray-700">
+                        <h3 className="font-semibold text-gray-900 dark:text-white mb-3">使用说明</h3>
+                        <div className="space-y-3 text-gray-700 dark:text-gray-300">
+                          <div>
+                            <p className="font-medium mb-1">工作流程：</p>
+                            <ol className="list-decimal list-inside space-y-1 ml-2 text-xs">
+                              <li>选择或填写视频模板ID（必填）</li>
+                              <li>根据模板需求添加文本或媒体素材</li>
+                              <li>点击"生成视频"创建任务</li>
+                              <li>系统自动轮询状态并返回结果</li>
+                            </ol>
+                          </div>
+                          <div>
+                            <p className="font-medium mb-1">状态说明：</p>
+                            <ul className="list-disc list-inside space-y-1 ml-2 text-xs">
+                              <li><code className="px-1 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">Preparing</code> - 准备中</li>
+                              <li><code className="px-1 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">Processing</code> - 生成中</li>
+                              <li><code className="px-1 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">Success</code> - 成功（返回video_url）</li>
+                              <li><code className="px-1 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">Fail</code> - 失败</li>
+                            </ul>
+                          </div>
+                          <div>
+                            <p className="font-medium mb-1">参数说明：</p>
+                            <ul className="list-disc list-inside space-y-1 ml-2 text-xs">
+                              <li><strong>template_id</strong>：视频模板ID（必填）</li>
+                              <li><strong>text_inputs</strong>：文本素材数组（可选）</li>
+                              <li><strong>media_inputs</strong>：媒体素材数组，支持图片URL（可选）</li>
+                            </ul>
+                          </div>
+                          <div className="pt-2 border-t border-gray-200 dark:border-gray-700">
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                              更多模板和使用示例，请查看
+                              <a href="https://platform.minimaxi.com/docs/faq/video-agent-templates" target="_blank" rel="noopener noreferrer" className="text-purple-600 hover:text-purple-700 ml-1">
+                                MiniMax 官方文档 →
+                              </a>
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 错误提示 */}
+                    {error && (
+                      <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400">
+                        {error}
+                      </div>
+                    )}
+
+                    {/* 模板预览 */}
+                    {videoTemplateId && (() => {
+                      const selectedTemplate = videoTemplates.find(t => t.id === videoTemplateId);
+                      if (!selectedTemplate) return null;
+                      return (
+                        <div className="rounded-lg bg-white dark:bg-gray-800 p-4 border border-gray-200 dark:border-gray-700">
+                          <h3 className="font-semibold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
+                            <svg className="h-5 w-5 text-purple-600" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                            </svg>
+                            模板预览：{selectedTemplate.name}
+                          </h3>
+                          <div className="mb-3">
+                            <p className="text-sm text-gray-700 dark:text-gray-300 mb-2">{selectedTemplate.description}</p>
+                            <div className="flex gap-2 flex-wrap">
+                              {selectedTemplate.needMedia && (
+                                <span className="text-xs text-blue-600 dark:text-blue-400">需要上传图片</span>
+                              )}
+                              {selectedTemplate.needText && (
+                                <span className="text-xs text-green-600 dark:text-green-400">需要输入文本</span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="rounded-lg overflow-hidden bg-black">
+                            <video
+                              key={selectedTemplate.id}
+                              autoPlay
+                              preload="auto"
+                              playsInline
+                              muted
+                              controls
+                              className="w-full"
+                              poster=""
+                            >
+                              <source src={selectedTemplate.example} type="video/mp4" />
+                              您的浏览器不支持视频播放
+                            </video>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* 输入和生成区域 */}
+                    <div className="rounded-lg bg-white dark:bg-gray-800 p-4 border border-gray-200 dark:border-gray-700">
+                      <div className="space-y-4">
+                        {/* 模板ID输入 */}
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            视频模板ID
+                          </label>
+                          <input
+                            type="text"
+                            value={videoTemplateId}
+                            onChange={(e) => setVideoTemplateId(e.target.value)}
+                            placeholder="请输入视频模板ID，例如：393769180141805569"
+                            className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                            disabled={isVideoTemplateGenerating}
+                          />
+                        </div>
+
+                        {/* 文本输入 */}
+                        {(() => {
+                          const selectedTemplate = videoTemplates.find(t => t.id === videoTemplateId);
+                          return selectedTemplate && selectedTemplate.needText ? (
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                文本输入（必填）
+                              </label>
+                              {videoTemplateTextInputs.map((input, index) => (
+                                <div key={index} className="mb-2 flex gap-2">
+                                  <input
+                                    type="text"
+                                    value={input.value}
+                                    onChange={(e) => {
+                                      const newInputs = [...videoTemplateTextInputs];
+                                      newInputs[index].value = e.target.value;
+                                      setVideoTemplateTextInputs(newInputs);
+                                    }}
+                                    placeholder={`文本输入 ${index + 1}`}
+                                    className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                                    disabled={isVideoTemplateGenerating}
+                                  />
+                                  <button
+                                    onClick={() => {
+                                      const newInputs = videoTemplateTextInputs.filter((_, i) => i !== index);
+                                      setVideoTemplateTextInputs(newInputs);
+                                    }}
+                                    className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-100 dark:border-red-700 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/30"
+                                    disabled={isVideoTemplateGenerating}
+                                  >
+                                    删除
+                                  </button>
+                                </div>
+                              ))}
+                              <button
+                                onClick={() => setVideoTemplateTextInputs([...videoTemplateTextInputs, { value: '' }])}
+                                className="mt-2 text-sm text-purple-600 hover:text-purple-700 dark:text-purple-400"
+                                disabled={isVideoTemplateGenerating}
+                              >
+                                + 添加文本输入
+                              </button>
+                            </div>
+                          ) : null;
+                        })()}
+
+                        {/* 媒体输入（图片） */}
+                        {(() => {
+                          const selectedTemplate = videoTemplates.find(t => t.id === videoTemplateId);
+                          return selectedTemplate && selectedTemplate.needMedia ? (
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                媒体输入（图片，必填）
+                              </label>
+                              {videoTemplateMediaInputs.map((input, index) => (
+                                <div key={index} className="mb-4 space-y-2">
+                                  <div className="flex gap-2">
+                                    <input
+                                      type="text"
+                                      value={input.value}
+                                      onChange={(e) => {
+                                        const newInputs = [...videoTemplateMediaInputs];
+                                        newInputs[index].value = e.target.value;
+                                        setVideoTemplateMediaInputs(newInputs);
+                                      }}
+                                      placeholder="图片URL或点击上传"
+                                      className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                                      disabled={isVideoTemplateGenerating}
+                                    />
+                                    <button
+                                      onClick={() => {
+                                        const newInputs = videoTemplateMediaInputs.filter((_, i) => i !== index);
+                                        setVideoTemplateMediaInputs(newInputs);
+                                      }}
+                                      className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-100 dark:border-red-700 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/30"
+                                      disabled={isVideoTemplateGenerating}
+                                    >
+                                      删除
+                                    </button>
+                                  </div>
+                                  <input
+                                    type="file"
+                                    accept="image/jpeg,image/jpg,image/png,video/mp4"
+                                    onChange={async (e) => {
+                                      const file = e.target.files?.[0];
+                                      if (!file) return;
+
+                                      // 验证文件大小（最大20MB）
+                                      if (file.size > 20 * 1024 * 1024) {
+                                        setError('文件大小不能超过20MB');
+                                        return;
+                                      }
+
+                                      try {
+                                        // 转换为base64
+                                        const reader = new FileReader();
+                                        reader.onloadend = () => {
+                                          const base64String = reader.result as string;
+                                          const newInputs = [...videoTemplateMediaInputs];
+                                          newInputs[index].value = base64String;
+                                          setVideoTemplateMediaInputs(newInputs);
+                                          setError(null);
+                                        };
+                                        reader.readAsDataURL(file);
+                                      } catch (err) {
+                                        setError('文件上传失败，请重试');
+                                      }
+                                    }}
+                                    disabled={isVideoTemplateGenerating}
+                                    className="block w-full text-sm text-gray-500 file:mr-4 file:rounded-lg file:border-0 file:bg-purple-50 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-purple-700 hover:file:bg-purple-100 dark:file:bg-purple-900/30 dark:file:text-purple-300 dark:hover:file:bg-purple-900/50"
+                                  />
+                                </div>
+                              ))}
+                              <button
+                                onClick={() => setVideoTemplateMediaInputs([...videoTemplateMediaInputs, { value: '' }])}
+                                className="mt-2 text-sm text-purple-600 hover:text-purple-700 dark:text-purple-400"
+                                disabled={isVideoTemplateGenerating}
+                              >
+                                + 添加媒体输入
+                              </button>
+                              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                支持 JPG, JPEG, PNG, WebP, MP4 格式，最大20MB
+                              </p>
+                            </div>
+                          ) : null;
+                        })()}
+
+                        {/* 生成按钮 */}
+                        <button
+                          onClick={async () => {
+                            if (!videoTemplateId.trim()) {
+                              setError('请输入视频模板ID');
+                              return;
+                            }
+
+                            setIsVideoTemplateGenerating(true);
+                            setError(null);
+
+                            try {
+                              const response = await fetch('/api/generate/video/template', {
+                                method: 'POST',
+                                headers: {
+                                  'Content-Type': 'application/json',
+                                },
+                                body: JSON.stringify({
+                                  template_id: videoTemplateId.trim(),
+                                  text_inputs: videoTemplateTextInputs.filter(input => input.value.trim()),
+                                  media_inputs: videoTemplateMediaInputs.filter(input => input.value.trim())
+                                }),
+                              });
+
+                              if (!response.ok) {
+                                const errorData = await response.json();
+                                throw new Error(errorData.error || '视频模板生成失败');
+                              }
+
+                              const data = await response.json();
+
+                              if (data.success) {
+                                // 创建全局任务
+                                const task = useTaskStore.getState().addTask({
+                                  type: 'video',
+                                  subtype: 'video-template',
+                                  status: 'pending',
+                                  metadata: {
+                                    taskId: data.task_id,
+                                    templateId: videoTemplateId.trim()
+                                  }
+                                });
+
+                                setError(`任务已创建，任务ID: ${data.task_id}`);
+                              } else {
+                                throw new Error('未返回有效的数据');
+                              }
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : '视频模板生成失败，请稍后重试');
+                            } finally {
+                              setIsVideoTemplateGenerating(false);
+                            }
+                          }}
+                          disabled={isVideoTemplateGenerating || !videoTemplateId.trim()}
+                          className={`w-full rounded-lg px-6 py-3 text-sm font-semibold text-white transition-all ${
+                            isVideoTemplateGenerating || !videoTemplateId.trim()
+                              ? 'cursor-not-allowed bg-gray-400'
+                              : 'bg-gradient-to-r from-purple-600 to-blue-600 shadow-md hover:shadow-lg active:scale-[0.98]'
+                          }`}
+                        >
+                          {isVideoTemplateGenerating ? (
+                            <div className="flex items-center justify-center gap-2">
+                              <svg className="h-5 w-5 animate-spin" viewBox="0 0 24 24">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                              </svg>
+                              <span>生成中...</span>
+                            </div>
+                          ) : (
+                            '生成视频'
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}

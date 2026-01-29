@@ -1,0 +1,420 @@
+      {/* 输入区域固定在视口底部 */}
+      {!isResourceLibrary && activeType !== 'home' && (
+        <div className="fixed bottom-0 left-0 right-0 z-10">
+          <div className="mx-auto px-4 py-4 sm:px-6 lg:px-8">
+            <div className="mx-auto rounded-xl shadow-sm w-3/4 max-w-2xl">
+              {/* 图生图上部区域：参考图片和演员框 */}
+              {(activeType === 'image-to-image' || activeType === 'image-to-video') && (
+                <div className="mb-4 flex gap-4 mx-auto rounded-xl p-4 w-3/4 max-w-2xl">
+                  {/* 参考图片上传 */}
+                  <div className="flex-shrink-0 w-1/2">
+                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      参考图片
+                    </label>
+                    {referenceImage ? (
+                      <div className="relative rounded-lg border border-gray-200 dark:border-gray-600" style={{height: '108px'}}>
+                        <img
+                          src={referenceImage}
+                          alt="Reference"
+                          className="h-full w-full rounded-lg object-contain"
+                        />
+                        <button
+                          onClick={clearReferenceImage}
+                          className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-gray-900/80 text-white transition-colors hover:bg-gray-900 dark:bg-white/80 dark:text-black dark:hover:bg-white"
+                        >
+                          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className={`flex items-center justify-center rounded-lg border-2 border-dashed bg-gray-50 transition-colors dark:bg-gray-700 ${isVideoGeneration ? 'border-gray-300 cursor-not-allowed opacity-50 dark:border-gray-600' : 'border-gray-300 hover:border-purple-500 hover:bg-purple-50 dark:border-gray-600 dark:hover:border-purple-400 dark:hover:bg-gray-600'}`} style={{height: '108px'}}>
+                        <label className={`flex cursor-pointer flex-col items-center px-2 py-2 ${isVideoGeneration ? 'cursor-not-allowed' : ''}`}>
+                          <svg className="mb-1 h-6 w-6 text-gray-400 dark:text-gray-500" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+                          </svg>
+                          <span className="text-xs text-gray-600 dark:text-gray-300">上传图片</span>
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleImageUpload}
+                            className="hidden"
+                            disabled={isVideoGeneration}
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 演员上传区域 */}
+                  <div className="flex-shrink-0 w-1/2">
+                    <div className="mb-2 flex items-center justify-between">
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                        演员框 ({actors.length}/3)
+                      </label>
+                      {actors.length < 3 && !isVideoGeneration && (
+                        <button
+                          onClick={() => actorFileInputRef.current?.click()}
+                          className="text-xs text-purple-600 hover:text-purple-900 dark:text-purple-400 dark:hover:text-purple-300"
+                        >
+                          + 添加
+                        </button>
+                      )}
+                      <input
+                        ref={actorFileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleActorUpload}
+                        className="hidden"
+                        disabled={isVideoGeneration || actors.length >= 3}
+                      />
+                    </div>
+                    <div className={`flex gap-2 ${actors.length === 0 ? 'items-center justify-center' : ''}`} style={{height: '108px'}}>
+                      {actors.length === 0 ? (
+                        <div className={`flex items-center justify-center rounded-lg border-2 border-dashed bg-gray-50 w-full h-full transition-colors dark:bg-gray-700 ${isVideoGeneration ? 'border-gray-300 cursor-not-allowed opacity-50 dark:border-gray-600' : 'border-gray-300 hover:border-purple-500 hover:bg-purple-50 dark:border-gray-600 dark:hover:border-purple-400 dark:hover:bg-gray-600'}`}>
+                          <label className={`flex cursor-pointer flex-col items-center ${isVideoGeneration ? 'cursor-not-allowed' : ''}`}>
+                            <svg className="mb-1 h-6 w-6 text-gray-400 dark:text-gray-500" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M19 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM3.75 9c.843-.002 1.686.004 2.529.018.843.015 1.686.034 2.529.058" />
+                            </svg>
+                            <span className="text-xs text-gray-600 dark:text-gray-300">添加演员</span>
+                          </label>
+                        </div>
+                      ) : (
+                        actors.map((actor, index) => (
+                          <div key={actor.id} className="relative flex-shrink-0 w-1/3 group">
+                            <div className="relative rounded-lg border border-gray-200 dark:border-gray-600 h-full overflow-hidden">
+                              <img
+                                src={actor.image}
+                                alt={`Actor ${index + 1}`}
+                                className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-110"
+                              />
+                              <button
+                                onClick={() => removeActor(actor.id)}
+                                className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-gray-900/80 text-white opacity-0 transition-opacity hover:bg-gray-900 dark:bg-white/80 dark:text-black dark:hover:bg-white group-hover:opacity-100"
+                              >
+                                <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                              </button>
+                            </div>
+                            <input
+                              type="text"
+                              value={actor.name}
+                              onChange={(e) => updateActorName(actor.id, e.target.value)}
+                              placeholder={`演员${index + 1}`}
+                              className="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900 placeholder-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+                              disabled={isVideoGeneration}
+                            />
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 文生图/文生视频：提示词框在上部，独立一行 */}
+              {(activeType === 'text-to-image' || activeType === 'text-to-video') && (
+                <div className="mb-4 mx-auto rounded-xl p-4 w-3/4 max-w-2xl">
+                  <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    提示词
+                  </label>
+                  <textarea
+                    value={textPrompt}
+                    onChange={(e) => setTextPrompt(e.target.value)}
+                    placeholder={isVideoGeneration ? '描述你想要的视频内容...' : '描述你想要的画面...'}
+                    className="w-full resize-none rounded border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 placeholder-gray-400 transition-colors focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+                    rows={3}
+                    disabled={isVideoGeneration}
+                  />
+                </div>
+              )}
+
+              {/* 图生图/图生视频：底部统一操作栏（提示词框+4个按钮） */}
+              {(activeType === 'image-to-image' || activeType === 'image-to-video') && (
+                <div className="mx-auto flex items-center gap-3 rounded-xl p-4 w-3/4 max-w-2xl">
+                  {/* 提示词输入 */}
+                  <div className="flex-1">
+                    <textarea
+                      value={textPrompt}
+                      onChange={(e) => setTextPrompt(e.target.value)}
+                      placeholder={isVideoGeneration ? '描述你想要的视频内容...' : '描述你想要的画面，例如：让大黄站在女人的左边'}
+                      className="w-full resize-none rounded border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 placeholder-gray-400 transition-colors focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+                      rows={3}
+                      disabled={isVideoGeneration}
+                    />
+                  </div>
+                  <button
+                    onClick={handleGenerate}
+                    disabled={isGenerating || isVideoGeneration}
+                    className="shrink-0 w-28 rounded px-6 py-2.5 text-sm font-semibold text-white transition-all bg-gradient-to-r from-purple-600 to-blue-600 shadow-md hover:shadow-lg disabled:cursor-not-allowed disabled:bg-gray-400 dark:disabled:bg-gray-600"
+                  >
+                    {isGenerating ? (
+                      <div className="flex items-center gap-2">
+                        <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                        </svg>
+                        生成中...
+                      </div>
+                    ) : (
+                      '生成'
+                    )}
+                  </button>
+
+                  {/* 分辨率按钮 */}
+                  <div className="relative w-28">
+                    <button
+                      onClick={() => !isGenerating && !isVideoGeneration && setIsResolutionOpen(!isResolutionOpen)}
+                      disabled={isGenerating || isVideoGeneration}
+                      className="shrink-0 w-full rounded px-6 py-2.5 text-sm font-semibold text-white transition-all bg-gradient-to-r from-purple-600 to-blue-600 shadow-md hover:shadow-lg disabled:cursor-not-allowed disabled:bg-gray-400 dark:disabled:bg-gray-600"
+                    >
+                      {resolutionOptions.find(opt => opt.value === resolution)?.label || '高清'}
+                      <svg className={`ml-1 inline-block h-3 w-3 transition-transform ${isResolutionOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                      </svg>
+                    </button>
+
+                    {/* 上拉菜单 */}
+                    {isResolutionOpen && (
+                      <div className="absolute bottom-full left-0 mb-2 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                        {resolutionOptions.map((option) => (
+                          <button
+                            key={option.value}
+                            onClick={() => {
+                              setResolution(option.value);
+                              setIsResolutionOpen(false);
+                            }}
+                            className="block w-full px-4 py-2 text-left text-sm transition-colors hover:bg-purple-50 dark:hover:bg-purple-900/30 text-gray-700 dark:text-gray-300"
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 图片比例按钮 */}
+                  <div className="relative w-28">
+                    <button
+                      onClick={() => !isGenerating && !isVideoGeneration && setIsAspectRatioOpen(!isAspectRatioOpen)}
+                      disabled={isGenerating || isVideoGeneration}
+                      className="shrink-0 w-full rounded px-6 py-2.5 text-sm font-semibold text-white transition-all bg-gradient-to-r from-purple-600 to-blue-600 shadow-md hover:shadow-lg disabled:cursor-not-allowed disabled:bg-gray-400 dark:disabled:bg-gray-600"
+                    >
+                      {aspectRatioOptions.find(opt => opt.value === aspectRatio)?.label || '1:1 正方'}
+                      <svg className={`ml-1 inline-block h-3 w-3 transition-transform ${isAspectRatioOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                      </svg>
+                    </button>
+
+                    {/* 上拉菜单 */}
+                    {isAspectRatioOpen && (
+                      <div className="absolute bottom-full left-0 mb-2 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                        {aspectRatioOptions.map((option) => (
+                          <button
+                            key={option.value}
+                            onClick={() => {
+                              setAspectRatio(option.value);
+                              setIsAspectRatioOpen(false);
+                            }}
+                            className="block w-full px-4 py-2 text-left text-sm transition-colors hover:bg-purple-50 dark:hover:bg-purple-900/30 text-gray-700 dark:text-gray-300"
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 生成数量按钮 */}
+                  <div className="relative w-28">
+                    <button
+                      onClick={() => !isGenerating && !isVideoGeneration && setIsGenerateCountOpen(!isGenerateCountOpen)}
+                      disabled={isGenerating || isVideoGeneration}
+                      className="shrink-0 w-full rounded px-6 py-2.5 text-sm font-semibold text-white transition-all bg-gradient-to-r from-purple-600 to-blue-600 shadow-md hover:shadow-lg disabled:cursor-not-allowed disabled:bg-gray-400 dark:disabled:bg-gray-600"
+                    >
+                      {generateCountOptions.find(opt => opt.value === generateCount)?.label || '1张'}
+                      <svg className={`ml-1 inline-block h-3 w-3 transition-transform ${isGenerateCountOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                      </svg>
+                    </button>
+
+                    {/* 上拉菜单 */}
+                    {isGenerateCountOpen && (
+                      <div className="absolute bottom-full left-0 mb-2 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                        {generateCountOptions.map((option) => (
+                          <button
+                            key={option.value}
+                            onClick={() => {
+                              setGenerateCount(option.value);
+                              setIsGenerateCountOpen(false);
+                            }}
+                            className="block w-full px-4 py-2 text-left text-sm transition-colors hover:bg-purple-50 dark:hover:bg-purple-900/30 text-gray-700 dark:text-gray-300"
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* 文生图/文生视频：底部按钮区域（三个按钮居中） */}
+              {(activeType === 'text-to-image' || activeType === 'text-to-video') && (
+                <div className="mx-auto flex items-center justify-center gap-3 rounded-xl p-4 w-3/4 max-w-2xl">
+                  <button
+                    onClick={handleGenerate}
+                    disabled={isGenerating || isVideoGeneration}
+                    className={`shrink-0 w-28 rounded px-6 py-2.5 text-sm font-semibold text-white transition-all ${
+                      isGenerating || isVideoGeneration
+                        ? 'cursor-not-allowed bg-gray-400 dark:bg-gray-600'
+                        : 'bg-gradient-to-r from-purple-600 to-blue-600 shadow-md hover:shadow-lg'
+                    }`}
+                  >
+                    {isGenerating ? (
+                      <div className="flex items-center gap-2">
+                        <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                        </svg>
+                        生成中...
+                      </div>
+                    ) : (
+                      '生成'
+                    )}
+                  </button>
+
+                  {/* 分辨率按钮 */}
+                  <div className="relative w-28">
+                    <button
+                      onClick={() => !isGenerating && !isVideoGeneration && setIsResolutionOpen(!isResolutionOpen)}
+                      disabled={isGenerating || isVideoGeneration}
+                      className={`shrink-0 w-full rounded px-6 py-2.5 text-sm font-semibold text-white transition-all ${
+                        isGenerating || isVideoGeneration
+                          ? 'cursor-not-allowed bg-gray-400 dark:bg-gray-600'
+                          : 'bg-gradient-to-r from-purple-600 to-blue-600 shadow-md hover:shadow-lg'
+                      }`}
+                    >
+                      {resolutionOptions.find(opt => opt.value === resolution)?.label || '高清'}
+                      <svg className={`ml-1 inline-block h-3 w-3 transition-transform ${isResolutionOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                      </svg>
+                    </button>
+
+                    {/* 上拉菜单 */}
+                    {isResolutionOpen && (
+                      <div className="absolute bottom-full left-0 mb-2 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                        {resolutionOptions.map((option) => (
+                          <button
+                            key={option.value}
+                            onClick={() => {
+                              setResolution(option.value);
+                              setIsResolutionOpen(false);
+                            }}
+                            className={`block w-full px-4 py-2 text-left text-sm transition-colors hover:bg-purple-50 dark:hover:bg-purple-900/30 ${
+                              resolution === option.value
+                                ? 'bg-purple-100 font-semibold text-purple-700 dark:bg-purple-900/50 dark:text-purple-300'
+                                : 'text-gray-700 dark:text-gray-300'
+                              }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 图片比例按钮 */}
+                  <div className="relative w-28">
+                    <button
+                      onClick={() => !isGenerating && !isVideoGeneration && setIsAspectRatioOpen(!isAspectRatioOpen)}
+                      disabled={isGenerating || isVideoGeneration}
+                      className={`shrink-0 w-full rounded px-6 py-2.5 text-sm font-semibold text-white transition-all ${
+                        isGenerating || isVideoGeneration
+                          ? 'cursor-not-allowed bg-gray-400 dark:bg-gray-600'
+                          : 'bg-gradient-to-r from-purple-600 to-blue-600 shadow-md hover:shadow-lg'
+                      }`}
+                    >
+                      {aspectRatioOptions.find(opt => opt.value === aspectRatio)?.label || '1:1 正方'}
+                      <svg className={`ml-1 inline-block h-3 w-3 transition-transform ${isAspectRatioOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                      </svg>
+                    </button>
+
+                    {/* 上拉菜单 */}
+                    {isAspectRatioOpen && (
+                      <div className="absolute bottom-full left-0 mb-2 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                        {aspectRatioOptions.map((option) => (
+                          <button
+                            key={option.value}
+                            onClick={() => {
+                              setAspectRatio(option.value);
+                              setIsAspectRatioOpen(false);
+                            }}
+                            className={`block w-full px-4 py-2 text-left text-sm transition-colors hover:bg-purple-50 dark:hover:bg-purple-900/30 ${
+                              aspectRatio === option.value
+                                ? 'bg-purple-100 font-semibold text-purple-700 dark:bg-purple-900/50 dark:text-purple-300'
+                                : 'text-gray-700 dark:text-gray-300'
+                              }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 生成数量按钮 */}
+                  <div className="relative w-28">
+                    <button
+                      onClick={() => !isGenerating && !isVideoGeneration && setIsGenerateCountOpen(!isGenerateCountOpen)}
+                      disabled={isGenerating || isVideoGeneration}
+                      className={`shrink-0 w-full rounded px-6 py-2.5 text-sm font-semibold text-white transition-all ${
+                        isGenerating || isVideoGeneration
+                          ? 'cursor-not-allowed bg-gray-400 dark:bg-gray-600'
+                          : 'bg-gradient-to-r from-purple-600 to-blue-600 shadow-md hover:shadow-lg'
+                      }`}
+                    >
+                      {generateCountOptions.find(opt => opt.value === generateCount)?.label || '1张'}
+                      <svg className={`ml-1 inline-block h-3 w-3 transition-transform ${isGenerateCountOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                      </svg>
+                    </button>
+
+                    {/* 上拉菜单 */}
+                    {isGenerateCountOpen && (
+                      <div className="absolute bottom-full left-0 mb-2 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                        {generateCountOptions.map((option) => (
+                          <button
+                            key={option.value}
+                            onClick={() => {
+                              setGenerateCount(option.value);
+                              setIsGenerateCountOpen(false);
+                            }}
+                            className={`block w-full px-4 py-2 text-left text-sm transition-colors hover:bg-purple-50 dark:hover:bg-purple-900/30 ${
+                              generateCount === option.value
+                                ? 'bg-purple-100 font-semibold text-purple-700 dark:bg-purple-900/50 dark:text-purple-300'
+                                : 'text-gray-700 dark:text-gray-300'
+                              }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* 错误提示 */}
+              {error && (
+                <div className="mx-4 mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400">
+                  {error}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}

@@ -1,0 +1,892 @@
+'use client';
+
+import React, { useState, useRef, useEffect } from 'react';
+
+interface Doubao3DModelingComponentProps {
+  textPrompt: string;
+  setTextPrompt: (prompt: string) => void;
+  isGenerating: boolean;
+  setIsGenerating: (generating: boolean) => void;
+  videoResults: any[];
+  setVideoResults: (results: any[]) => void;
+  error: string | null;
+  setError: (error: string | null) => void;
+}
+
+// 从localStorage加载数据
+const loadFromStorage = <T,>(key: string, defaultValue: T): T => {
+  if (typeof window === 'undefined') return defaultValue;
+  try {
+    const item = localStorage.getItem(key);
+    return item ? JSON.parse(item) : defaultValue;
+  } catch (error) {
+    console.error(`Failed to load ${key} from localStorage:`, error);
+    return defaultValue;
+  }
+};
+
+// 保存数据到localStorage
+const saveToStorage = <T,>(key: string, value: T): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (error) {
+    console.error(`Failed to save ${key} to localStorage:`, error);
+  }
+};
+
+interface Model3DResult {
+  modelUrl: string;
+  previewImageUrl: string;
+  taskId: string;
+  format: string;
+  quality: string;
+  timestamp: number;
+  prompt: string;
+}
+
+export default function Doubao3DModelingComponent({
+  textPrompt,
+  setTextPrompt,
+  isGenerating,
+  setIsGenerating,
+  videoResults,
+  setVideoResults,
+  error,
+  setError,
+}: Doubao3DModelingComponentProps) {
+  const [tab, setTab] = useState<'text-to-3d' | 'image-to-3d'>('image-to-3d'); // 默认使用图生3D
+
+  // 文生3D状态
+  const [textTo3DPrompt, setTextTo3DPrompt] = useState<string>('');
+  const [textTo3DModelFormat, setTextTo3DModelFormat] = useState<'GLB' | 'GLTF' | 'OBJ' | 'STL' | 'FBX'>('GLB');
+  const [textTo3DQuality, setTextTo3DQuality] = useState<'standard' | 'high' | 'ultra'>('standard');
+  const [textTo3DEnablePBR, setTextTo3DEnablePBR] = useState<boolean>(true);
+  const [textTo3DEnableGeometry, setTextTo3DEnableGeometry] = useState<boolean>(false);
+  const [textTo3DFaceCount, setTextTo3DFaceCount] = useState<'low' | 'medium' | 'high'>('medium');
+  // 高级功能
+  const [textTo3DMode, setTextTo3DMode] = useState<'rapid' | 'pro'>('pro');
+  const [textTo3DGenerateType, setTextTo3DGenerateType] = useState<'Normal' | 'LowPoly' | 'Geometry' | 'Sketch'>('Normal');
+  const [textTo3DPolygonType, setTextTo3DPolygonType] = useState<'triangle' | 'quadrilateral'>('triangle');
+  const [textTo3DSeed, setTextTo3DSeed] = useState<number | undefined>(undefined);
+  const [textTo3DNegativePrompt, setTextTo3DNegativePrompt] = useState<string>('');
+  const [showAdvancedOptions, setShowAdvancedOptions] = useState<boolean>(false);
+  const [isTextTo3DGenerating, setIsTextTo3DGenerating] = useState<boolean>(false);
+  const [textTo3DResults, setTextTo3DResults] = useState<Model3DResult[]>(() =>
+    loadFromStorage<Model3DResult[]>('doubao-text-to-3d-results', [])
+  );
+
+  // 图生3D状态
+  const [imageTo3DPrompt, setImageTo3DPrompt] = useState<string>('');
+  const [imageTo3DImage, setImageTo3DImage] = useState<string>('');
+  const [imageTo3DModelFormat, setImageTo3DModelFormat] = useState<'GLB' | 'GLTF' | 'OBJ' | 'STL' | 'FBX'>('GLB');
+  const [imageTo3DQuality, setImageTo3DQuality] = useState<'standard' | 'high' | 'ultra'>('standard');
+  const [imageTo3DEnablePBR, setImageTo3DEnablePBR] = useState<boolean>(true);
+  const [imageTo3DEnableGeometry, setImageTo3DEnableGeometry] = useState<boolean>(false);
+  const [imageTo3DFaceCount, setImageTo3DFaceCount] = useState<'low' | 'medium' | 'high'>('medium');
+  // 高级功能
+  const [imageTo3DMode, setImageTo3DMode] = useState<'rapid' | 'pro'>('pro');
+  const [imageTo3DGenerateType, setImageTo3DGenerateType] = useState<'Normal' | 'LowPoly' | 'Geometry' | 'Sketch'>('Normal');
+  const [imageTo3DPolygonType, setImageTo3DPolygonType] = useState<'triangle' | 'quadrilateral'>('triangle');
+  const [imageTo3DSeed, setImageTo3DSeed] = useState<number | undefined>(undefined);
+  const [imageTo3DNegativePrompt, setImageTo3DNegativePrompt] = useState<string>('');
+  const [showImageTo3DAdvancedOptions, setShowImageTo3DAdvancedOptions] = useState<boolean>(false);
+  const [isImageTo3DGenerating, setIsImageTo3DGenerating] = useState<boolean>(false);
+  const [imageTo3DResults, setImageTo3DResults] = useState<Model3DResult[]>(() =>
+    loadFromStorage<Model3DResult[]>('doubao-image-to-3d-results', [])
+  );
+  const imageTo3DInputRef = useRef<HTMLInputElement>(null);
+
+  // 图片上传处理
+  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64 = reader.result as string;
+        setImageTo3DImage(base64);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // 移除上传的图片
+  const removeUploadedImage = () => {
+    setImageTo3DImage('');
+    if (imageTo3DInputRef.current) {
+      imageTo3DInputRef.current.value = '';
+    }
+  };
+
+  // 文生3D处理
+  const handleTextTo3DGenerate = async () => {
+    if (!textTo3DPrompt.trim()) {
+      setError('请输入提示词');
+      return;
+    }
+
+    setIsTextTo3DGenerating(true);
+    setError(null);
+
+    try {
+      const response = await fetch('/api/generate/3d-model-doubao', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          prompt: textTo3DPrompt,
+          modelFormat: textTo3DModelFormat,
+          quality: textTo3DQuality,
+          enablePBR: textTo3DEnablePBR,
+          enableGeometry: textTo3DEnableGeometry,
+          faceCount: textTo3DFaceCount,
+          // 高级功能
+          mode: textTo3DMode,
+          generateType: textTo3DGenerateType,
+          polygonType: textTo3DPolygonType,
+          seed: textTo3DSeed,
+          negativePrompt: textTo3DNegativePrompt,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || '3D模型生成失败');
+      }
+
+      // 保存结果
+      const newResult: Model3DResult = {
+        modelUrl: data.modelUrl,
+        previewImageUrl: data.previewImageUrl,
+        taskId: data.taskId,
+        format: data.format,
+        quality: data.quality,
+        timestamp: Date.now(),
+        prompt: textTo3DPrompt,
+      };
+
+      const updatedResults = [newResult, ...textTo3DResults];
+      setTextTo3DResults(updatedResults);
+      saveToStorage('doubao-text-to-3d-results', updatedResults);
+
+      // 清空输入
+      setTextTo3DPrompt('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '3D模型生成失败');
+    } finally {
+      setIsTextTo3DGenerating(false);
+    }
+  };
+
+  // 图生3D处理
+  const handleImageTo3DGenerate = async () => {
+    if (!imageTo3DPrompt.trim() && !imageTo3DImage) {
+      setError('请输入提示词或上传参考图片');
+      return;
+    }
+
+    if (!imageTo3DImage) {
+      setError('请上传参考图片');
+      return;
+    }
+
+    setIsImageTo3DGenerating(true);
+    setError(null);
+
+    try {
+      // 步骤1：上传图片到对象存储
+      let imageUrl = imageTo3DImage;
+
+      // 检查是否为Base64格式，如果是则先上传到对象存储
+      if (imageTo3DImage.startsWith('data:image/')) {
+        console.log('检测到Base64图片，开始上传到对象存储...');
+
+        // 将Base64转换为Blob
+        const response = await fetch(imageTo3DImage);
+        const blob = await response.blob();
+
+        // 创建FormData
+        const formData = new FormData();
+        formData.append('file', blob, `upload_${Date.now()}.jpg`);
+
+        // 上传到对象存储
+        const uploadResponse = await fetch('/api/upload/image', {
+          method: 'POST',
+          body: formData,
+        });
+
+        const uploadData = await uploadResponse.json();
+
+        if (!uploadResponse.ok) {
+          throw new Error(uploadData.error || '图片上传失败');
+        }
+
+        console.log('图片上传成功:', uploadData.url);
+        imageUrl = uploadData.url;
+      }
+
+      // 步骤2：调用3D模型生成API
+      const response = await fetch('/api/generate/3d-model-doubao', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          prompt: imageTo3DPrompt || '根据图片生成3D模型',
+          image: imageUrl,
+          modelFormat: imageTo3DModelFormat,
+          quality: imageTo3DQuality,
+          enablePBR: imageTo3DEnablePBR,
+          enableGeometry: imageTo3DEnableGeometry,
+          faceCount: imageTo3DFaceCount,
+          // 高级功能
+          mode: imageTo3DMode,
+          generateType: imageTo3DGenerateType,
+          polygonType: imageTo3DPolygonType,
+          seed: imageTo3DSeed,
+          negativePrompt: imageTo3DNegativePrompt,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || '3D模型生成失败');
+      }
+
+      // 保存结果
+      const newResult: Model3DResult = {
+        modelUrl: data.modelUrl,
+        previewImageUrl: data.previewImageUrl,
+        taskId: data.taskId,
+        format: data.format,
+        quality: data.quality,
+        timestamp: Date.now(),
+        prompt: imageTo3DPrompt || '根据图片生成3D模型',
+      };
+
+      const updatedResults = [newResult, ...imageTo3DResults];
+      setImageTo3DResults(updatedResults);
+      saveToStorage('doubao-image-to-3d-results', updatedResults);
+
+      // 清空输入
+      setImageTo3DPrompt('');
+      setImageTo3DImage('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '3D模型生成失败');
+    } finally {
+      setIsImageTo3DGenerating(false);
+    }
+  };
+
+  // 下载模型文件
+  const downloadModel = async (modelUrl: string, filename: string) => {
+    try {
+      const response = await fetch(modelUrl);
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      link.click();
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (error) {
+      console.error('下载失败:', error);
+      window.open(modelUrl, '_blank');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* 功能说明 */}
+      <div className="rounded-lg bg-blue-50 border border-blue-200 p-4 dark:bg-blue-900/20 dark:border-blue-700">
+        <div className="flex items-start gap-3">
+          <svg className="h-5 w-5 flex-shrink-0 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+          </svg>
+          <div className="flex-1">
+            <h3 className="font-semibold text-blue-800 dark:text-blue-200">使用说明</h3>
+            <p className="mt-1 text-sm text-blue-700 dark:text-blue-300">
+              当前版本豆包3D模型仅支持<b>图生3D</b>功能，需要上传参考图片。
+              请在"图生3D"标签页中上传图片并设置参数后生成3D模型。
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Tab导航 */}
+      <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700 pb-2">
+        <button
+          disabled={true}
+          className={`px-4 py-2 rounded-lg font-medium transition-colors cursor-not-allowed opacity-50 ${
+            tab === 'text-to-3d'
+              ? 'bg-purple-600 text-white'
+              : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
+          }`}
+          title="当前版本不支持文生3D"
+        >
+          文生3D
+        </button>
+        <button
+          onClick={() => setTab('image-to-3d')}
+          className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+            tab === 'image-to-3d'
+              ? 'bg-purple-600 text-white'
+              : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
+          }`}
+        >
+          图生3D
+        </button>
+      </div>
+
+      {/* 错误提示 */}
+      {error && (
+        <div className="rounded-lg bg-red-50 p-4 text-red-700 dark:bg-red-900/20 dark:text-red-400">
+          {error}
+        </div>
+      )}
+
+      {/* 文生3D Tab */}
+      {tab === 'text-to-3d' && (
+        <div className="space-y-4">
+          {/* 功能禁用提示 */}
+          <div className="rounded-lg bg-amber-50 border border-amber-200 p-6 text-center dark:bg-amber-900/20 dark:border-amber-700">
+            <svg className="mx-auto h-12 w-12 text-amber-600 dark:text-amber-400" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+            </svg>
+            <h3 className="mt-4 text-lg font-semibold text-amber-800 dark:text-amber-200">文生3D功能暂不可用</h3>
+            <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
+              当前版本豆包3D模型仅支持图生3D功能。请切换到"图生3D"标签页，上传参考图片来生成3D模型。
+            </p>
+            <button
+              onClick={() => setTab('image-to-3d')}
+              className="mt-4 rounded-lg bg-amber-600 px-4 py-2 font-semibold text-white transition-colors hover:bg-amber-700"
+            >
+              切换到图生3D
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 图生3D Tab */}
+
+
+
+          {/* 高级选项 */}
+          <div className="rounded-lg border border-gray-200 dark:border-gray-700">
+            <button
+              onClick={() => setShowAdvancedOptions(!showAdvancedOptions)}
+              className="flex w-full items-center justify-between p-4 text-left hover:bg-gray-50 dark:hover:bg-gray-800"
+            >
+              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">高级选项</h3>
+              <svg
+                className={`h-4 w-4 transition-transform ${showAdvancedOptions ? 'rotate-180' : ''}`}
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={2}
+                stroke="currentColor"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+              </svg>
+            </button>
+
+            {showAdvancedOptions && (
+              <div className="space-y-3 border-t border-gray-200 p-4 dark:border-gray-700">
+                {/* 模式选择 */}
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    生成模式
+                  </label>
+                  <select
+                    value={textTo3DMode}
+                    onChange={(e) => setTextTo3DMode(e.target.value as any)}
+                    className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                  >
+                    <option value="pro">专业版（3并发生成，功能更全）</option>
+                    <option value="rapid">极速版（1并发，快速生成）</option>
+                  </select>
+                </div>
+
+                {/* 生成类型 */}
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    生成类型
+                  </label>
+                  <select
+                    value={textTo3DGenerateType}
+                    onChange={(e) => setTextTo3DGenerateType(e.target.value as any)}
+                    className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                    disabled={textTo3DMode === 'rapid'}
+                  >
+                    <option value="Normal">普通生成</option>
+                    <option value="LowPoly">低多边形风格</option>
+                    <option value="Geometry">几何白模</option>
+                    <option value="Sketch">素描风格</option>
+                  </select>
+                  {textTo3DMode === 'rapid' && (
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">生成类型仅专业版支持</p>
+                  )}
+                </div>
+
+                {/* 多边形类型（仅LowPoly模式显示） */}
+                {textTo3DGenerateType === 'LowPoly' && (
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      多边形类型
+                    </label>
+                    <select
+                      value={textTo3DPolygonType}
+                      onChange={(e) => setTextTo3DPolygonType(e.target.value as any)}
+                      className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                    >
+                      <option value="triangle">三角形（推荐）</option>
+                      <option value="quadrilateral">四边形</option>
+                    </select>
+                  </div>
+                )}
+
+                {/* PBR材质 */}
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={textTo3DEnablePBR}
+                    onChange={(e) => setTextTo3DEnablePBR(e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-600"
+                  />
+                  <span className="text-sm text-gray-700 dark:text-gray-300">启用PBR材质</span>
+                </label>
+
+                {/* 几何白模 */}
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={textTo3DEnableGeometry}
+                    onChange={(e) => {
+                      if (e.target.checked && textTo3DMode !== 'rapid') {
+                        setError('enableGeometry（单几何生成）仅极速版支持');
+                        return;
+                      }
+                      setTextTo3DEnableGeometry(e.target.checked);
+                      if (e.target.checked) setError(null);
+                    }}
+                    disabled={textTo3DMode !== 'rapid'}
+                    className="h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                  />
+                  <span className="text-sm text-gray-700 dark:text-gray-300">生成几何白模（纯几何，仅极速版）</span>
+                </label>
+
+                {/* 面数控制 */}
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    面数控制（仅专业版）
+                  </label>
+                  <select
+                    value={textTo3DFaceCount}
+                    onChange={(e) => setTextTo3DFaceCount(e.target.value as any)}
+                    disabled={textTo3DMode === 'rapid'}
+                    className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <option value="low">低面数（性能优先）</option>
+                    <option value="medium">中等面数（平衡）</option>
+                    <option value="high">高面数（质量优先）</option>
+                  </select>
+                  {textTo3DMode === 'rapid' && (
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">面数控制仅专业版支持</p>
+                  )}
+                </div>
+
+                {/* 随机种子 */}
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    随机种子（可选，相同种子生成相同结果）
+                  </label>
+                  <input
+                    type="number"
+                    value={textTo3DSeed || ''}
+                    onChange={(e) => setTextTo3DSeed(e.target.value ? parseInt(e.target.value) : undefined)}
+                    placeholder="留空则随机生成"
+                    className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                  />
+                </div>
+
+                {/* 反向提示词 */}
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    反向提示词（可选，描述你不想要的内容）
+                  </label>
+                  <textarea
+                    value={textTo3DNegativePrompt}
+                    onChange={(e) => setTextTo3DNegativePrompt(e.target.value)}
+                    placeholder="例如：模糊、噪点、低质量、变形..."
+                    className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                    rows={2}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 生成按钮 */}
+          <button
+            onClick={handleTextTo3DGenerate}
+            disabled={isTextTo3DGenerating || !textTo3DPrompt.trim()}
+            className="w-full rounded-lg bg-purple-600 px-6 py-3 font-semibold text-white transition-colors hover:bg-purple-700 disabled:bg-gray-300 disabled:cursor-not-allowed dark:disabled:bg-gray-600"
+          >
+            {isTextTo3DGenerating ? '生成中...' : '生成3D模型'}
+          </button>
+
+          {/* 生成结果 */}
+          {textTo3DResults.length > 0 && (
+            <div className="space-y-4">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                生成结果
+              </h3>
+              {textTo3DResults.map((result, index) => (
+                <div
+                  key={result.timestamp}
+                  className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
+                >
+                  {/* 预览图 */}
+                  {result.previewImageUrl && (
+                    <img
+                      src={result.previewImageUrl}
+                      alt="3D模型预览"
+                      className="mb-3 w-full rounded-lg border border-gray-200 dark:border-gray-700"
+                    />
+                  )}
+
+                  {/* 信息 */}
+                  <div className="mb-3 text-sm text-gray-600 dark:text-gray-400">
+                    <div>
+                      <span className="font-medium">提示词：</span>
+                      {result.prompt}
+                    </div>
+                    <div>
+                      <span className="font-medium">格式：</span>
+                      {result.format}
+                    </div>
+                    <div>
+                      <span className="font-medium">质量：</span>
+                      {result.quality}
+                    </div>
+                  </div>
+
+                  {/* 下载按钮 */}
+                  <button
+                    onClick={() =>
+                      downloadModel(result.modelUrl, `model_${result.timestamp}.${result.format.toLowerCase()}`)
+                    }
+                    className="rounded-lg bg-purple-600 px-4 py-2 font-semibold text-white transition-colors hover:bg-purple-700"
+                  >
+                    下载模型
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 图生3D Tab */}
+      {tab === 'image-to-3d' && (
+        <div className="space-y-4">
+          {/* 提示词输入 */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              提示词（可选）
+            </label>
+            <textarea
+              value={imageTo3DPrompt}
+              onChange={(e) => setImageTo3DPrompt(e.target.value)}
+              placeholder="补充描述，例如：保持图片的风格，生成高质量的3D模型"
+              className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+              rows={3}
+            />
+          </div>
+
+          {/* 图片上传 */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              参考图片（必填）
+            </label>
+            <div className="flex items-center gap-4">
+              <input
+                ref={imageTo3DInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="block w-full rounded-lg border border-gray-300 bg-white p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+              />
+              {imageTo3DImage && (
+                <button
+                  onClick={removeUploadedImage}
+                  className="rounded-lg bg-red-600 px-4 py-2 font-semibold text-white transition-colors hover:bg-red-700"
+                >
+                  移除
+                </button>
+              )}
+            </div>
+            {imageTo3DImage && (
+              <div className="mt-3">
+                <img
+                  src={imageTo3DImage}
+                  alt="参考图片"
+                  className="max-h-64 rounded-lg border border-gray-200 dark:border-gray-700"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* 模型格式 */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              模型格式
+            </label>
+            <select
+              value={imageTo3DModelFormat}
+              onChange={(e) => setImageTo3DModelFormat(e.target.value as any)}
+              className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+            >
+              <option value="GLB">GLB（推荐，Web展示）</option>
+              <option value="GLTF">GLTF</option>
+              <option value="OBJ">OBJ（编辑软件）</option>
+              <option value="STL">STL（3D打印）</option>
+              <option value="FBX">FBX（动画软件）</option>
+            </select>
+          </div>
+
+          {/* 质量级别 */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              质量级别
+            </label>
+            <select
+              value={imageTo3DQuality}
+              onChange={(e) => setImageTo3DQuality(e.target.value as any)}
+              className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+            >
+              <option value="standard">标准（快速）</option>
+              <option value="high">高质量</option>
+              <option value="ultra">超高质量</option>
+            </select>
+          </div>
+
+          {/* 高级选项 */}
+          <div className="rounded-lg border border-gray-200 dark:border-gray-700">
+            <button
+              onClick={() => setShowImageTo3DAdvancedOptions(!showImageTo3DAdvancedOptions)}
+              className="flex w-full items-center justify-between p-4 text-left hover:bg-gray-50 dark:hover:bg-gray-800"
+            >
+              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">高级选项</h3>
+              <svg
+                className={`h-4 w-4 transition-transform ${showImageTo3DAdvancedOptions ? 'rotate-180' : ''}`}
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={2}
+                stroke="currentColor"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+              </svg>
+            </button>
+
+            {showImageTo3DAdvancedOptions && (
+              <div className="space-y-3 border-t border-gray-200 p-4 dark:border-gray-700">
+                {/* 模式选择 */}
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    生成模式
+                  </label>
+                  <select
+                    value={imageTo3DMode}
+                    onChange={(e) => setImageTo3DMode(e.target.value as any)}
+                    className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                  >
+                    <option value="pro">专业版（3并发生成，功能更全）</option>
+                    <option value="rapid">极速版（1并发，快速生成）</option>
+                  </select>
+                </div>
+
+                {/* 生成类型 */}
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    生成类型
+                  </label>
+                  <select
+                    value={imageTo3DGenerateType}
+                    onChange={(e) => setImageTo3DGenerateType(e.target.value as any)}
+                    className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                    disabled={imageTo3DMode === 'rapid'}
+                  >
+                    <option value="Normal">普通生成</option>
+                    <option value="LowPoly">低多边形风格</option>
+                    <option value="Geometry">几何白模</option>
+                    <option value="Sketch">素描风格</option>
+                  </select>
+                  {imageTo3DMode === 'rapid' && (
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">生成类型仅专业版支持</p>
+                  )}
+                </div>
+
+                {/* 多边形类型（仅LowPoly模式显示） */}
+                {imageTo3DGenerateType === 'LowPoly' && (
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      多边形类型
+                    </label>
+                    <select
+                      value={imageTo3DPolygonType}
+                      onChange={(e) => setImageTo3DPolygonType(e.target.value as any)}
+                      className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                    >
+                      <option value="triangle">三角形（推荐）</option>
+                      <option value="quadrilateral">四边形</option>
+                    </select>
+                  </div>
+                )}
+
+                {/* PBR材质 */}
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={imageTo3DEnablePBR}
+                    onChange={(e) => setImageTo3DEnablePBR(e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-600"
+                  />
+                  <span className="text-sm text-gray-700 dark:text-gray-300">启用PBR材质</span>
+                </label>
+
+                {/* 几何白模 */}
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={imageTo3DEnableGeometry}
+                    onChange={(e) => {
+                      if (e.target.checked && imageTo3DMode !== 'rapid') {
+                        setError('enableGeometry（单几何生成）仅极速版支持');
+                        return;
+                      }
+                      setImageTo3DEnableGeometry(e.target.checked);
+                      if (e.target.checked) setError(null);
+                    }}
+                    disabled={imageTo3DMode !== 'rapid'}
+                    className="h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                  />
+                  <span className="text-sm text-gray-700 dark:text-gray-300">生成几何白模（纯几何，仅极速版）</span>
+                </label>
+
+                {/* 面数控制 */}
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    面数控制（仅专业版）
+                  </label>
+                  <select
+                    value={imageTo3DFaceCount}
+                    onChange={(e) => setImageTo3DFaceCount(e.target.value as any)}
+                    disabled={imageTo3DMode === 'rapid'}
+                    className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <option value="low">低面数（性能优先）</option>
+                    <option value="medium">中等面数（平衡）</option>
+                    <option value="high">高面数（质量优先）</option>
+                  </select>
+                  {imageTo3DMode === 'rapid' && (
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">面数控制仅专业版支持</p>
+                  )}
+                </div>
+
+                {/* 随机种子 */}
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    随机种子（可选，相同种子生成相同结果）
+                  </label>
+                  <input
+                    type="number"
+                    value={imageTo3DSeed || ''}
+                    onChange={(e) => setImageTo3DSeed(e.target.value ? parseInt(e.target.value) : undefined)}
+                    placeholder="留空则随机生成"
+                    className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                  />
+                </div>
+
+                {/* 反向提示词 */}
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    反向提示词（可选，描述你不想要的内容）
+                  </label>
+                  <textarea
+                    value={imageTo3DNegativePrompt}
+                    onChange={(e) => setImageTo3DNegativePrompt(e.target.value)}
+                    placeholder="例如：模糊、噪点、低质量、变形..."
+                    className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                    rows={2}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 生成按钮 */}
+          <button
+            onClick={handleImageTo3DGenerate}
+            disabled={isImageTo3DGenerating || !imageTo3DImage}
+            className="w-full rounded-lg bg-purple-600 px-6 py-3 font-semibold text-white transition-colors hover:bg-purple-700 disabled:bg-gray-300 disabled:cursor-not-allowed dark:disabled:bg-gray-600"
+          >
+            {isImageTo3DGenerating ? '生成中...' : '生成3D模型'}
+          </button>
+
+          {/* 生成结果 */}
+          {imageTo3DResults.length > 0 && (
+            <div className="space-y-4">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                生成结果
+              </h3>
+              {imageTo3DResults.map((result, index) => (
+                <div
+                  key={result.timestamp}
+                  className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
+                >
+                  {/* 预览图 */}
+                  {result.previewImageUrl && (
+                    <img
+                      src={result.previewImageUrl}
+                      alt="3D模型预览"
+                      className="mb-3 w-full rounded-lg border border-gray-200 dark:border-gray-700"
+                    />
+                  )}
+
+                  {/* 信息 */}
+                  <div className="mb-3 text-sm text-gray-600 dark:text-gray-400">
+                    <div>
+                      <span className="font-medium">提示词：</span>
+                      {result.prompt}
+                    </div>
+                    <div>
+                      <span className="font-medium">格式：</span>
+                      {result.format}
+                    </div>
+                    <div>
+                      <span className="font-medium">质量：</span>
+                      {result.quality}
+                    </div>
+                  </div>
+
+                  {/* 下载按钮 */}
+                  <button
+                    onClick={() =>
+                      downloadModel(result.modelUrl, `model_${result.timestamp}.${result.format.toLowerCase()}`)
+                    }
+                    className="rounded-lg bg-purple-600 px-4 py-2 font-semibold text-white transition-colors hover:bg-purple-700"
+                  >
+                    下载模型
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
